@@ -8,6 +8,7 @@ from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
 
 from ._state import Stage, control_mask, names, values
+from .sphering import FastSpherize
 
 
 class SelectFeatures:
@@ -59,7 +60,7 @@ class FrozenINT:
 
 
 class Estimator:
-    """Fit an original PCA, StandardScaler, or Spherize and export numeric state.
+    """Fit PCA, StandardScaler, or supported sphering and export numeric state.
 
     Spherize is supplied by the caller from their pinned original library.
     controls optionally selects training rows using metadata membership.
@@ -117,6 +118,18 @@ class Estimator:
                 else np.ones(len(features)),
             }
             outputs, kind = list(features), "scale"
+        elif isinstance(fitted, FastSpherize):
+            arrays = {
+                "mean": fitted.mean_.copy(),
+                "scale": fitted.scale_.copy(),
+                "matrix": fitted.W.copy(),
+            }
+            outputs, kind = list(features), "sphering"
+            parameters.update(
+                method=fitted.method,
+                epsilon=float(fitted.epsilon),
+                center=bool(fitted.center),
+            )
         elif type(fitted).__name__ == "Spherize":
             mean, scale = np.zeros(len(features)), np.ones(len(features))
             if fitted.method in ("PCA-cor", "ZCA-cor"):
@@ -135,7 +148,7 @@ class Estimator:
             )
         else:
             raise TypeError(
-                "Only PCA, StandardScaler and original Spherize exports are supported"
+                "Only PCA, StandardScaler and supported sphering exports are supported"
             )
         stage = Stage(
             self.name, kind, self.scope, list(features), outputs, parameters, arrays
