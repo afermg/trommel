@@ -1,6 +1,6 @@
 [project]
 name = "trommel"
-version = "0.2.0"
+version = "0.3.0"
 description = "Reference-aware processing and portable transformations for morphological profiles."
 authors = [
   {name = "Alan Munoz"},

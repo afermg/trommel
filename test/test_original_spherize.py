@@ -5,7 +5,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-from trommel import Estimator, Pipeline, Reference
+from trommel import Estimator, FastSpherize, Pipeline, Reference
 
 
 @pytest.mark.parametrize("method", ["ZCA", "ZCA-cor", "PCA", "PCA-cor"])
@@ -38,3 +38,6 @@ def test_original_spherize_roundtrip(tmp_path, method, prefit):
         module.Spherize(method=method, epsilon=0.01).fit(training).transform(query)
     )
     np.testing.assert_array_equal(actual, expected)
+    if method in ("ZCA", "ZCA-cor"):
+        fast = FastSpherize(method=method, epsilon=0.01).fit(training)
+        np.testing.assert_allclose(fast.transform(query), expected, atol=1e-10)

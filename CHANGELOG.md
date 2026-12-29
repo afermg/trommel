@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.2.0 — unreleased
+## 0.3.0 — 2026-12-28
+
+- Add independent `FastSpherize` and cached-eigendecomposition `LegacySpherize`
+  implementations, with explicit historical semantics and numeric export.
+- Add cohort cleanup helpers `OnControls`, `TVN` and optional GPU `Harmony`.
+
+## 0.2.0 — 2026-12-16
 
 Breaking redesign from independent cleanup to reference-aware processing.
 

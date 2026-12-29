@@ -5,8 +5,8 @@ Originally part of [broadinstitute/monorepo](https://github.com/broadinstitute/m
 development and releases now belong here. The existing BSD-3-Clause license is preserved.
 
 Reference-aware processing for morphological profiles and high-throughput datasets.
-Trommel orchestrates transformations; original numerical libraries do the fitting,
-and Kotva remains a separate calibration library.
+Trommel combines native transformations with external estimators. Kotva remains
+a separate calibration library.
 
 **0.2.0 is a breaking redesign.** The one-shot `trommel.core.basic_cleanup` API is
 removed. It discarded fitted state and made feature choices independently on each
@@ -32,7 +32,9 @@ but still estimate effects specific to a local experiment.
 pip install .
 ```
 
-Run this from the package directory for this unreleased development version.
+Run this from the package directory to install from source. The native sphering
+and cohort cleanup helpers described below require Trommel 0.3.0 or later.
+
 The following is a **pre-Harmony reference-processing example**, not an assertion
 of exact reproduction of published JUMP outputs:
 
@@ -90,12 +92,33 @@ pipeline = Pipeline(
 reference = pipeline.fit_reference(preprocessed_reference)
 ```
 
-`Estimator` supports sklearn `PCA`, `StandardScaler`, and the original
-pycytominer/JUMP `Spherize` interface. Pass your pinned library's spherer instance
-with `controls={"Metadata_JCP2022": [...]}` to fit on reference controls. Trommel
-does not vendor or substitute a new whitening algorithm. It checks the exported
-numeric transformation against the original estimator's `transform` during
-reference construction. Unsupported estimator types are rejected.
+`Estimator` supports sklearn `PCA`, `StandardScaler`, Trommel's `FastSpherize`
+and `LegacySpherize`, and the original pycytominer/JUMP `Spherize` interface.
+Pass `controls={"Metadata_JCP2022": [...]}` to fit on reference controls. It
+checks the exported numeric transformation against the fitted estimator's
+`transform` during reference construction. Unsupported types are rejected.
+
+### Sphering without Pycytominer (0.3.0)
+
+Use `Estimator(LegacySpherize(epsilon=...), controls=...)` for the historical
+ndarray ZCA-cor formula. Verify parity against your specific checkpoint.
+It intentionally preserves scalar centering, eigenvalue clipping, and matrix
+orientation. The correlation eigendecomposition is cached: `set_epsilon()`
+evaluates other regularization candidates without refitting it.
+The covariance and projection retain the historical arithmetic order; replacing
+the float32 covariance with a float64 reduction changes published coordinates.
+
+`FastSpherize` implements the later JUMP ZCA/ZCA-cor SVD formula instead.
+For tall matrices it uses a thin SVD without a full observation-space matrix.
+These formulas are not interchangeable. Select the implementation by checking
+the actual reference outputs, not only the linked recipe revision. Neither
+implementation imports or runs Pycytominer, nor implements every TVN variant.
+Direct fits retain input precision for centering; the legacy correlation and
+eigendecomposition use float64. `Pipeline` uses float64 throughout fitting.
+For tall float32 inputs, an apparent rank deficiency is checked again in
+float64 without changing the fitted transform's precision. This avoids
+rejecting full-rank controls merely because the single-precision rank cutoff
+grows with the number of wells; exact dependencies still fail.
 
 If processing already produced a fitted estimator, capture it **without refitting**:
 
@@ -172,6 +195,29 @@ Package versions are recorded, not automatically installed or enforced. Preserve
 your lockfile and input data/checksums to reproduce fitting. Loading a reference
 reuses a fit; it does not reconstruct training data or guarantee bitwise equality
 across numerical backends. Do not put credentials in provenance or parameters.
+
+## Array cleanup (0.3.0)
+
+These helpers operate outside `Pipeline`. Supply a finite 2-D array and
+row-aligned metadata. `OnControls` clones the estimator and fits it only on
+the rows selected by a boolean mask (at least two controls).
+
+```python
+from sklearn.preprocessing import StandardScaler
+from trommel.cleanup import OnControls, TVN
+
+metadata = {"control": control_mask, "batch": batch_labels}
+scaler = OnControls(StandardScaler()).fit(profiles, metadata=metadata)
+scaled = scaler.transform(profiles)
+corrected = TVN().fit_transform(projected_profiles, metadata=metadata)
+```
+
+`TVN` standardizes each batch using its controls (at least two per batch),
+then aligns regularized covariances to the pooled controls. `Harmony` calls
+RAPIDS Harmony2 on projected profiles and needs a compatible GPU environment
+with `rapids_singlecell`, `anndata` and `pandas` installed separately. Both
+are joint operations: rerun `fit_transform` on the complete cohort, not on
+individual query rows. Neither exports a frozen reference.
 
 ## Development
 
