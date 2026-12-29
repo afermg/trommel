@@ -32,9 +32,8 @@ but still estimate effects specific to a local experiment.
 pip install .
 ```
 
-Run this from the package directory for the development version. For the
-published release, use `pip install trommel==0.2.0`. The native sphering and
-cohort cleanup helpers described below are **not in 0.2.0**.
+Run this from the package directory to install from source. The native sphering
+and cohort cleanup helpers described below require Trommel 0.3.0 or later.
 
 The following is a **pre-Harmony reference-processing example**, not an assertion
 of exact reproduction of published JUMP outputs:
@@ -99,7 +98,7 @@ Pass `controls={"Metadata_JCP2022": [...]}` to fit on reference controls. It
 checks the exported numeric transformation against the fitted estimator's
 `transform` during reference construction. Unsupported types are rejected.
 
-### Sphering without Pycytominer (unreleased)
+### Sphering without Pycytominer (0.3.0)
 
 Use `Estimator(LegacySpherize(epsilon=...), controls=...)` for the historical
 ndarray ZCA-cor formula. Verify parity against your specific checkpoint.
@@ -197,7 +196,7 @@ your lockfile and input data/checksums to reproduce fitting. Loading a reference
 reuses a fit; it does not reconstruct training data or guarantee bitwise equality
 across numerical backends. Do not put credentials in provenance or parameters.
 
-## Array cleanup (unreleased)
+## Array cleanup (0.3.0)
 
 These helpers operate outside `Pipeline`. Supply a finite 2-D array and
 row-aligned metadata. `OnControls` clones the estimator and fits it only on
